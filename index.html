@@ -102,9 +102,12 @@ function drop(){if(over)return;if(!ok){snd('bad');return}snd('put');const m=mk(c
 function finish(m){if(over)return;over=true;clearInterval(tmr);snd(vol>=CAP?'win':'end');if(ghost){scene.remove(ghost);ghost=null}const p=vol/CAP*100;$('pc').textContent=p.toFixed(1)+'%';
  $('ep').textContent=p.toFixed(1)+'%';const bk='p3d_best_'+lvl+mode;let b=0;try{b=+localStorage.getItem(bk)||0;if(p>b)localStorage.setItem(bk,p.toFixed(1))}catch(e){}$('bs').textContent=p>b?'Новий рекорд!':'Рекорд: '+b.toFixed(1)+'%';$('et').textContent=(typeof m=='string'&&m?m+' ':'')+(p>=99.99?'Ідеально! Куб заповнений без жодної щілини.':p>=75?'Майстер складу! Дуже щільно.':p>=60?'Непогано, але є куди ущільнювати.':'Спробуйте менше порожніх щілин.');$('end').style.display='flex'}
 $('u').onclick=()=>mv(0,1);$('d').onclick=()=>mv(0,-1);$('l').onclick=()=>mv(-1,0);$('r').onclick=()=>mv(1,0);
-$('ra').onclick=()=>{if(!cur)return;snd('rot');[cur.w,cur.d]=[cur.d,cur.w];upd()};
-$('rb').onclick=()=>{if(!cur)return;snd('rot');[cur.h,cur.d]=[cur.d,cur.h];upd()};
-$('dp').onclick=drop;$('sk').onclick=()=>{if(!over){idx++;next()}};$('fn').onclick=()=>finish();
+const vo=(w,h,d)=>w<=W&&d<=D&&h<=H;
+function turn(k){if(!cur||over)return;const{w,h,d}=cur,c=[[d,h,w],[w,d,h],[h,w,d]],o=k?[c[1],c[2],c[0]]:[c[0],c[2],c[1]];
+ for(const n of o){if(vo(n[0],n[1],n[2])&&!(n[0]==w&&n[1]==h&&n[2]==d)){[cur.w,cur.h,cur.d]=n;snd('rot');upd();return}}snd('bad')}
+$('ra').onclick=()=>turn(0);$('rb').onclick=()=>turn(1);
+
+$('dp').onclick=drop;$('sk').onclick=()=>{if(!over&&cur){queue[idx]=cur;queue.push(queue.splice(idx,1)[0]);next()}};$('fn').onclick=()=>finish();
 $('rs').onclick=()=>{$('end').style.display='none';$('start').style.display='flex';sbest()};
 let dr=null;const cvs=rd.domElement;
 cvs.addEventListener('pointerdown',e=>{dr=[e.clientX,e.clientY];cvs.setPointerCapture(e.pointerId)});
