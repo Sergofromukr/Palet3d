@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Палета 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f6fed"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Палета 3D">
+<style>
+:root{--bg:#eef1f5;--fg:#1b2430;--pn:#fff;--ac:#2f6fed;--mu:#6b7686;--bd:#d5dbe4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--fg:#e8edf3;--pn:#1d232c;--ac:#5b8cff;--mu:#93a0b2;--bd:#2d3643;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--fg:#e8edf3;--pn:#1d232c;--ac:#5b8cff;--mu:#93a0b2;--bd:#2d3643;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+#hud{display:flex;justify-content:space-between;gap:8px;padding:10px 14px;font-size:14px}
+#hud b{font-size:20px}#hud small{color:var(--mu);display:block}
+#v{flex:1;min-height:0;position:relative}
+#v canvas{display:block;width:100%;height:100%;touch-action:none}
+#msg{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:13px;color:var(--mu);pointer-events:none}
+#ctl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 14px;background:var(--pn);border-top:1px solid var(--bd)}
+.pad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px}
+.pad button{padding:0;font-size:18px}#u{grid-area:1/2}#l{grid-area:2/1}#r{grid-area:2/3}#d{grid-area:3/2}
+.act{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1;max-width:210px}
+button{font:inherit;font-size:15px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);border-radius:12px;touch-action:manipulation;padding:8px 4px}
+button:active{transform:scale(.96)}
+.go{grid-column:1/3;background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600;padding:12px}
+#end,#start{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+#end b{font-size:48px}#start b{font-size:30px}#start{display:flex}#lv{display:flex;gap:6px;width:100%;max-width:260px}#lv button{flex:1;padding:8px 2px;font-size:14px;line-height:1.2}#lv small{display:block;color:var(--mu);font-size:11px}#lv .on{background:var(--ac);color:#fff;border-color:var(--ac)}#lv .on small{color:#fff}
+</style></head><body>
+<div id="hud"><div><small>Заповнення</small><b id="pc">0%</b></div><div style="text-align:center"><small id="nm">Коробка 1/40</small><span id="dm"></span></div><div style="text-align:right"><small>Час</small><b id="tm">–</b></div></div>
+<div id="v"><button id="mt" style="position:absolute;right:8px;top:30px;z-index:2;padding:4px 8px;font-size:16px">🔊</button><div id="msg">Крутіть камеру пальцем. Шир×Довж×Вис у см</div>
+<div id="start"><img src="icon-192.png" width="80" height="80" alt="" style="border-radius:18px"><b>Палета 3D</b><div>Палета 80×120×200 см. Складіть коробки якнайщільніше. Якщо розставити правильно, куб можна заповнити на 100%. Усі коробки разом заповнюють куб рівно, якщо поставити кожну на своє місце. Коробки йдуть від найбільших до найменших.</div><div id="lv"><button data-l="0">Легко<small>50 коробок</small></button><button data-l="1">Нормально<small>80 коробок</small></button><button data-l="2">Складно<small>110 коробок</small></button></div><div id="sb" style="font-size:13px;color:var(--mu)"></div><button class="go" data-m="t" style="max-width:260px;width:100%">На час · 5 хв</button><button class="go" data-m="u" style="max-width:260px;width:100%">Без обмежень</button></div>
+<div id="end"><div>Готово! Ви заповнили</div><b id="ep"></b><div id="et"></div><div id="bs" style="color:var(--mu)"></div><button class="go" id="rs" style="max-width:240px;width:100%">Грати знову</button></div></div>
+<div id="ctl">
+<div class="pad"><button id="u">▲</button><button id="l">◀</button><button id="d">▼</button><button id="r">▶</button></div>
+<div class="act"><button id="ra">⟳ Повернути</button><button id="rb">⤵ Перекинути</button><button class="go" id="dp">Поставити</button><button id="sk">Пропустити</button><button id="fn">Завершити</button></div>
+</div>
+<script>
+function boot(){
+const W=8,D=12,H=20,CAP=W*D*H,$=id=>document.getElementById(id);let TOTAL=0,mode='u',lvl=1,tmr=null,t0=0,over=true,mute=false,ac=null;try{mute=localStorage.getItem('p3d_mute')=='1'}catch(e){}
+function tone(f,d,t,g,at){if(mute||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),s=ac.currentTime+(at||0);o.type=t||'sine';o.frequency.value=f;a.gain.setValueAtTime(g||.15,s);a.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(a);a.connect(ac.destination);o.start(s);o.stop(s+d)}
+function snd(k){const vb=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+ if(k=='mv')tone(520,.04,'square',.04);
+ else if(k=='rot')tone(660,.06,'triangle',.08);
+ else if(k=='put'){tone(140,.15,'sine',.3);tone(90,.2,'sine',.25,.04);vb(25)}
+ else if(k=='bad'){tone(160,.18,'sawtooth',.1);vb([40,50,40])}
+ else if(k=='end'){[392,523,659].forEach((f,i)=>tone(f,.25,'triangle',.15,i*.13));vb([30,40,30,40,80])}
+ else if(k=='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.3,'triangle',.18,i*.12));vb([60,40,60,40,150])}}
+function sbest(){const g=m=>{try{return(+localStorage.getItem('p3d_best_'+lvl+m)||0).toFixed(1)}catch(e){return'0.0'}};$('sb').textContent='Рекорд: на час '+g('t')+'% · без обмежень '+g('u')+'%'}
+const cs=getComputedStyle(document.documentElement);
+const v=$('v'),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,200);
+const rd=new THREE.WebGLRenderer({antialias:true,alpha:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));v.prepend(rd.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+const dl=new THREE.DirectionalLight(0xffffff,.6);dl.position.set(5,12,8);scene.add(dl);
+const fg=new THREE.Color((cs.getPropertyValue('--fg')||'#1b2430').trim());
+const frame=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W,H,D)),new THREE.LineBasicMaterial({color:fg}));frame.position.y=H/2;scene.add(frame);
+const gp=[];for(let i=0;i<=W;i++)gp.push(new THREE.Vector3(i-W/2,0,-D/2),new THREE.Vector3(i-W/2,0,D/2));for(let j=0;j<=D;j++)gp.push(new THREE.Vector3(-W/2,0,j-D/2),new THREE.Vector3(W/2,0,j-D/2));
+scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gp),new THREE.LineBasicMaterial({color:fg,transparent:true,opacity:.25})));
+const pal=new THREE.Group(),wood=new THREE.MeshLambertMaterial({color:0xc8955a}),wl=new THREE.LineBasicMaterial({color:0x5a3b1a});
+function pb(w,h,d,x,y,z){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wood);b.position.set(x,y,z);pal.add(b);const e=new THREE.LineSegments(new THREE.EdgesGeometry(b.geometry),wl);e.position.copy(b.position);pal.add(e)}
+for(let i=0;i<7;i++)pb(W,.22,1.2,0,-.11,-5.4+i*1.8);
+for(const x of [-3.4,0,3.4]){for(const z of [-5.4,0,5.4])pb(1.2,1,1.2,x,-.72,z);pb(1.2,.22,D,x,-1.33,0)}
+scene.add(pal);
+const placedG=new THREE.Group();scene.add(placedG);
+let ghost=null,az=.7,el=.6,hm,queue,idx,cur,px,pz,gy,ok,vol;
+function mk(w,h,d,col,op){const g=new THREE.Group();
+ g.add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col,transparent:op<1,opacity:op})));
+ g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:0x000000})));return g}
+function newGame(){hm=Array(W*D).fill(0);placedG.clear();vol=0;idx=0;over=false;
+ const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),col=()=>new THREE.Color().setHSL(Math.random(),.65,.55);
+ const sum=a=>a.reduce((u,v)=>u+v,0),LH=[7,5,3,3,2],LN=[[5,8,10,12,15],[5,11,17,22,25],[5,14,24,32,35]][lvl];let parts,tries=0,bad;
+ do{parts=[];bad=false;
+  const sp=(function sp(x,y,z,a,b,c,it){if(bad)return;const n=it.length;
+   if(n==1){parts.push({y,w:a,h:b,d:c,k:Math.random()});return}
+   const s=[a,b,c],cand=[0,2].filter(i=>s[i]>1);if(!cand.length){bad=true;return}
+   const m=ri(Math.max(1,Math.floor(n*.3)),Math.min(n-1,Math.ceil(n*.7))),A=it.slice(0,m),B=it.slice(m),ra=sum(A)/sum(it);
+   let r=Math.random()*sum(cand.map(i=>s[i]*s[i])),ax=cand[cand.length-1];
+   for(const i of cand){if(r<s[i]*s[i]){ax=i;break}r-=s[i]*s[i]}
+   const k=Math.max(1,Math.min(s[ax]-1,Math.round(s[ax]*ra))),s1=[a,b,c],s2=[a,b,c],q=[x,y,z];s1[ax]=k;s2[ax]=s[ax]-k;q[ax]+=k;
+   sp(x,y,z,s1[0],s1[1],s1[2],A);sp(q[0],q[1],q[2],s2[0],s2[1],s2[2],B)
+  });let y0=0;LH.forEach((h,i)=>{sp(0,y0,0,W,h,D,Array(LN[i]).fill(1));y0+=h});
+ }while((bad||parts.some(p=>Math.max(p.w,p.h,p.d)>12))&&++tries<1500);
+ parts.sort((p,q)=>p.y-q.y||q.w*q.h*q.d-p.w*p.h*p.d||p.k-q.k);
+ queue=parts.map(p=>{const P=[[p.w,p.h,p.d],[p.w,p.d,p.h],[p.h,p.w,p.d],[p.h,p.d,p.w],[p.d,p.w,p.h],[p.d,p.h,p.w]].filter(o=>o[0]<=W&&o[1]<=H&&o[2]<=D),o=P[ri(0,P.length-1)];return{w:o[0],h:o[1],d:o[2],c:col()}});
+ TOTAL=queue.length;
+ $('end').style.display='none';next()}
+function canFit(b){const o=[[b.w,b.h,b.d],[b.w,b.d,b.h],[b.h,b.w,b.d],[b.h,b.d,b.w],[b.d,b.w,b.h],[b.d,b.h,b.w]];
+ for(const [w,h,d] of o){if(w>W||d>D||h>H)continue;
+  for(let x=0;x<=W-w;x++)for(let z=0;z<=D-d;z++){let g=0;for(let i=x;i<x+w;i++)for(let j=z;j<z+d;j++)g=Math.max(g,hm[i*D+j]);if(g+h<=H)return true}}
+ return false}
+function stuck(){for(let i=idx;i<TOTAL;i++)if(canFit(queue[i]))return false;return true}
+function next(){if(over)return;if(idx>=TOTAL||stuck()){return finish(idx<TOTAL?'Жодну з коробок, що лишилися, вже неможливо поставити.':'')}cur={...queue[idx]};px=Math.floor((W-cur.w)/2);pz=Math.floor((D-cur.d)/2);upd()}
+function upd(){if(over)return;px=Math.max(0,Math.min(W-cur.w,px));pz=Math.max(0,Math.min(D-cur.d,pz));
+ gy=0;for(let x=px;x<px+cur.w;x++)for(let z=pz;z<pz+cur.d;z++)gy=Math.max(gy,hm[x*D+z]);
+ ok=gy+cur.h<=H;if(ghost)scene.remove(ghost);
+ ghost=mk(cur.w,cur.h,cur.d,ok?cur.c:new THREE.Color(0xe03a3a),.6);
+ ghost.position.set(px-W/2+cur.w/2,gy+cur.h/2,pz-D/2+cur.d/2);scene.add(ghost);
+ $('pc').textContent=(vol/CAP*100).toFixed(1)+'%';$('nm').textContent='Коробка '+(idx+1)+'/'+TOTAL;
+ $('dm').innerHTML='<b>'+cur.w*10+'×'+cur.d*10+'×'+cur.h*10+'</b>';$('msg').textContent=ok?'Крутіть камеру пальцем. Шир×Довж×Вис у см':'Не влазить: перемістіть або поверніть коробку'}
+function mv(r,f){snd('mv');const rx=Math.cos(az),rz=-Math.sin(az),fx=-Math.sin(az),fz=-Math.cos(az);
+ const vx=rx*r+fx*f,vz=rz*r+fz*f;if(Math.abs(vx)>Math.abs(vz))px+=Math.sign(vx);else pz+=Math.sign(vz);upd()}
+function drop(){if(over)return;if(!ok){snd('bad');return}snd('put');const m=mk(cur.w,cur.h,cur.d,cur.c,1);m.position.copy(ghost.position);placedG.add(m);
+ for(let x=px;x<px+cur.w;x++)for(let z=pz;z<pz+cur.d;z++)hm[x*D+z]=gy+cur.h;
+ vol+=cur.w*cur.h*cur.d;idx++;if(vol>=CAP)return finish();next()}
+function finish(m){if(over)return;over=true;clearInterval(tmr);snd(vol>=CAP?'win':'end');if(ghost){scene.remove(ghost);ghost=null}const p=vol/CAP*100;$('pc').textContent=p.toFixed(1)+'%';
+ $('ep').textContent=p.toFixed(1)+'%';const bk='p3d_best_'+lvl+mode;let b=0;try{b=+localStorage.getItem(bk)||0;if(p>b)localStorage.setItem(bk,p.toFixed(1))}catch(e){}$('bs').textContent=p>b?'Новий рекорд!':'Рекорд: '+b.toFixed(1)+'%';$('et').textContent=(typeof m=='string'&&m?m+' ':'')+(p>=99.99?'Ідеально! Куб заповнений без жодної щілини.':p>=75?'Майстер складу! Дуже щільно.':p>=60?'Непогано, але є куди ущільнювати.':'Спробуйте менше порожніх щілин.');$('end').style.display='flex'}
+$('u').onclick=()=>mv(0,1);$('d').onclick=()=>mv(0,-1);$('l').onclick=()=>mv(-1,0);$('r').onclick=()=>mv(1,0);
+const vo=(w,h,d)=>w<=W&&d<=D&&h<=H;
+function turn(k){if(!cur||over)return;const{w,h,d}=cur,c=[[d,h,w],[w,d,h],[h,w,d]],o=k?[c[1],c[2],c[0]]:[c[0],c[2],c[1]];
+ for(const n of o){if(vo(n[0],n[1],n[2])&&!(n[0]==w&&n[1]==h&&n[2]==d)){[cur.w,cur.h,cur.d]=n;snd('rot');upd();return}}snd('bad')}
+$('ra').onclick=()=>turn(0);$('rb').onclick=()=>turn(1);
+
+$('dp').onclick=drop;$('sk').onclick=()=>{if(!over&&cur){queue[idx]=cur;queue.push(queue.splice(idx,1)[0]);next()}};$('fn').onclick=()=>finish();
+$('rs').onclick=()=>{$('end').style.display='none';$('start').style.display='flex';sbest()};
+let dr=null;const cvs=rd.domElement;
+cvs.addEventListener('pointerdown',e=>{dr=[e.clientX,e.clientY];cvs.setPointerCapture(e.pointerId)});
+cvs.addEventListener('pointermove',e=>{if(!dr)return;az-=(e.clientX-dr[0])*.01;el=Math.max(.15,Math.min(1.45,el+(e.clientY-dr[1])*.01));dr=[e.clientX,e.clientY]});
+cvs.addEventListener('pointerup',()=>dr=null);
+function size(){const w=v.clientWidth,h=v.clientHeight;rd.setSize(w,h);cam.aspect=w/h;cam.fov=w/h<1?55:40;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(v);size();
+(function loop(){const R=44;cam.position.set(R*Math.cos(el)*Math.sin(az),8+R*Math.sin(el),R*Math.cos(el)*Math.cos(az));cam.lookAt(0,9,0);rd.render(scene,cam);requestAnimationFrame(loop)})();
+const fmt=s=>Math.floor(s/60)+':'+String(Math.max(0,s)%60).padStart(2,'0');
+function tick(){const s=Math.floor((Date.now()-t0)/1000);if(mode=='t'){const l=300-s;$('tm').textContent=fmt(l);$('tm').style.color=l<=30?'#e03a3a':'';if(l<=0)finish()}else{$('tm').style.color='';$('tm').textContent=fmt(s)}}
+function mark(){document.querySelectorAll('#lv button').forEach(b=>b.classList.toggle('on',+b.dataset.l==lvl))}
+document.querySelectorAll('#lv button').forEach(b=>b.onclick=()=>{lvl=+b.dataset.l;mark();sbest()});
+mark();sbest();$('mt').textContent=mute?'🔇':'🔊';
+$('mt').onclick=()=>{mute=!mute;$('mt').textContent=mute?'🔇':'🔊';try{localStorage.setItem('p3d_mute',mute?'1':'0')}catch(e){}};
+document.querySelectorAll('#start button[data-m]').forEach(b=>b.onclick=()=>{if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state=='suspended')ac.resume();mode=b.dataset.m;$('start').style.display='none';newGame();clearInterval(tmr);t0=Date.now();tick();tmr=setInterval(tick,250)});
+}
+function ld(u,ok,bad){const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=bad;document.head.appendChild(e)}
+ld('three.min.js',boot,()=>ld('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',boot,()=>{document.body.insertAdjacentHTML('beforeend','<p style="position:absolute;top:40%;left:0;right:0;text-align:center">Не вдалося завантажити 3D-бібліотеку. Перевірте інтернет.</p>')}));
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload()})}
+</script></body></html>
